@@ -11,6 +11,10 @@ on:
         required: true
         type: string
         default: "0.1.0-rehearsal.1"
+      linux_x64_only:
+        description: "Build only the Linux x64 release artifact (no publishing)."
+        type: boolean
+        default: false
 
 concurrency:
   group: spine-release-${{ github.ref }}
@@ -26,6 +30,7 @@ jobs:
       version: ${{ steps.release.outputs.version }}
       tag: ${{ steps.release.outputs.tag }}
       publish: ${{ steps.release.outputs.publish }}
+      unix_builds: ${{ steps.unix-builds.outputs.include }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -58,6 +63,25 @@ jobs:
           echo "source_sha=$(git rev-parse HEAD)"
           echo "version=$version tag=${tag:-rehearsal} publish=$publish"
 
+      - name: Select Unix build targets
+        id: unix-builds
+        shell: bash
+        env:
+          LINUX_X64_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.linux_x64_only == true }}
+        run: |
+          set -euo pipefail
+          jq -cr --argjson only "$LINUX_X64_ONLY" '
+            (if $only then map(select(.target == "x86_64-unknown-linux-musl")) else . end)
+            | "include=\(tojson)"
+          ' <<'JSON' >> "$GITHUB_OUTPUT"
+          [
+            {"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-musl"},
+            {"runner":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-musl"},
+            {"runner":"macos-15-intel","target":"x86_64-apple-darwin"},
+            {"runner":"macos-15","target":"aarch64-apple-darwin"}
+          ]
+          JSON
+
       - name: Run SpineCodex release contract checks
         run: |
           python3 .github/scripts/test_spine_release_workflow.py
@@ -80,15 +104,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - runner: ubuntu-24.04
-            target: x86_64-unknown-linux-musl
-          - runner: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-musl
-          - runner: macos-15-intel
-            target: x86_64-apple-darwin
-          - runner: macos-15
-            target: aarch64-apple-darwin
+        include: ${{ fromJSON(needs.metadata.outputs.unix_builds) }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -117,10 +133,16 @@ jobs:
 
       - name: Configure hosted Linux release profile
         if: ${{ runner.os == 'Linux' }}
+        env:
+          TARGET: ${{ matrix.target }}
         shell: bash
         run: |
           set -euo pipefail
-          echo "CARGO_BUILD_JOBS=4" >> "$GITHUB_ENV"
+          jobs=4
+          if [[ "$TARGET" == x86_64-unknown-linux-musl ]]; then
+            jobs=2
+          fi
+          echo "CARGO_BUILD_JOBS=$jobs" >> "$GITHUB_ENV"
           echo "CARGO_PROFILE_RELEASE_LTO=false" >> "$GITHUB_ENV"
           echo "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16" >> "$GITHUB_ENV"
 
@@ -202,6 +224,22 @@ jobs:
           set -euo pipefail
           target="${{ matrix.target }}"
           release_dir="${CARGO_TARGET_DIR}/${target}/release"
+          if [[ "$target" == x86_64-unknown-linux-musl ]]; then
+            (
+              trap 'kill "${sleep_pid:-}" 2>/dev/null || true; exit 0' TERM
+              while :; do
+                echo "[build resources] $(date -u +%FT%TZ)"
+                free -m || true
+                df -h "$CARGO_TARGET_DIR" || true
+                sleep 60 &
+                sleep_pid=$!
+                wait "$sleep_pid"
+                unset sleep_pid
+              done
+            ) &
+            sampler_pid=$!
+            trap 'kill "$sampler_pid" 2>/dev/null || true; wait "$sampler_pid" 2>/dev/null || true' EXIT
+          fi
           if [[ "$target" == *linux* ]]; then
             cargo build --target "$target" --release --bin bwrap
             strip --strip-debug --strip-unneeded "$release_dir/bwrap"
@@ -275,6 +313,7 @@ jobs:
           if-no-files-found: error
 
   build-windows:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.linux_x64_only }}
     name: Build ${{ matrix.target }}
     needs: metadata
     runs-on: ${{ matrix.runner }}
