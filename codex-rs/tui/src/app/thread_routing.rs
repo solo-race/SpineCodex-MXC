@@ -1533,9 +1533,9 @@ impl App {
                 // even while the UI projection event is still queued.
                 for task in &notification.tasks {
                     if let Ok(child_thread_id) = ThreadId::from_string(&task.thread_id) {
-                        self.agent_navigation
+                        self.threads.agent_navigation
                             .record_parent(child_thread_id, thread_id);
-                        self.agent_navigation.mark_parent_owned(child_thread_id);
+                        self.threads.agent_navigation.mark_parent_owned(child_thread_id);
                     }
                 }
                 Some(AppEvent::UpsertSpineSpawnProgressCell {
@@ -1582,7 +1582,7 @@ impl App {
         status: Option<CollabAgentStatus>,
     ) {
         let Some(store) = self
-            .thread_event_channels
+            .threads.thread_event_channels
             .get(&child_thread_id)
             .map(|channel| Arc::clone(&channel.store))
         else {
@@ -1648,7 +1648,7 @@ impl App {
         child_thread_id: ThreadId,
     ) -> Option<Vec<ServerNotification>> {
         let store = self
-            .thread_event_channels
+            .threads.thread_event_channels
             .get(&child_thread_id)
             .map(|channel| Arc::clone(&channel.store))?;
         let store = store.lock().await;
@@ -2008,9 +2008,12 @@ impl App {
         let should_buffer_initial_replay = !turns.is_empty();
         let live_sender = if should_buffer_initial_replay {
             let replay_sender = self.app_event_tx.for_history_replay(thread_id);
-            let live_sender = std::mem::replace(&mut self.app_event_tx, replay_sender.clone());
-            self.chat_widget.set_app_event_sender(replay_sender);
-            Some(live_sender)
+            let epoch = replay_sender.current_history_replay_epoch();
+            let live_widget_sender = self.chat_widget.event_sender().clone();
+            let live_sender = std::mem::replace(&mut self.app_event_tx, replay_sender);
+            self.chat_widget
+                .set_app_event_sender(live_widget_sender.for_history_replay_epoch(thread_id, epoch));
+            Some((live_sender, live_widget_sender))
         } else {
             self.app_event_tx.invalidate_history_replay();
             None
@@ -2051,10 +2054,9 @@ impl App {
             self.app_event_tx
                 .send(AppEvent::RestoreBackgroundTerminals(thread_id));
         }
-        if let Some(live_sender) = live_sender {
+        if let Some((live_sender, live_widget_sender)) = live_sender {
             self.app_event_tx = live_sender;
-            self.chat_widget
-                .set_app_event_sender(self.app_event_tx.clone());
+            self.chat_widget.set_app_event_sender(live_widget_sender);
         }
         self.restore_realtime_replay_state_after_replay(
             &replayed_final_items,

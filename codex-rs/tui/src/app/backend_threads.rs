@@ -362,7 +362,7 @@ impl App {
             self.observe_parked_subagent(key, &started.thread);
         } else if affects_stream
             && let Some(activity) =
-                sub_agent_activity_item(notification).and_then(sub_agent_activity_display)
+                sub_agent_activity_item(notification).and_then(|item| sub_agent_activity_display(item, self.config.features.enabled(codex_features::Feature::SpineJit)))
         {
             let id = activity.thread_id;
             self.update_parked_child(key, id, /*confirmed*/ false, |navigation, _| {

@@ -202,7 +202,9 @@ impl App {
         let live_sender = self.app_event_tx.clone();
         let live_widget_sender = self.chat_widget.event_sender().clone();
         self.app_event_tx = replay_sender;
-        self.chat_widget.set_app_event_sender(live_widget_sender.for_history_replay_epoch(thread_id, self.app_event_tx.current_history_replay_epoch()));
+        let epoch = self.app_event_tx.current_history_replay_epoch();
+        self.chat_widget
+            .set_app_event_sender(live_widget_sender.for_history_replay_epoch(thread_id, epoch));
         self.replay_thread_snapshot(snapshot, resume_restored_queue);
         self.app_event_tx = live_sender;
         self.chat_widget.set_app_event_sender(live_widget_sender);

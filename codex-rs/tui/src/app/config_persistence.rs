@@ -973,10 +973,9 @@ impl App {
         self.config = next_config;
         self.sync_dot_availability();
         if spine_spawn_max_concurrent_threads_per_session.is_some() {
+            let limit = self.config.spine_spawn.max_concurrent_threads_per_session;
             self.chat_widget
-                .set_spine_spawn_max_concurrent_threads_per_session(
-                    self.config.spine_spawn.max_concurrent_threads_per_session,
-                );
+                .set_spine_spawn_max_concurrent_threads_per_session(limit);
         }
         let show_memory_enable_notice =
             feature_updates_to_apply.iter().any(|(feature, enabled)| {

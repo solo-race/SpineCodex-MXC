@@ -1039,7 +1039,9 @@ impl ChatWidget {
         if let Some((header, source)) = self.status_state.take_retry_status_header() {
             match source {
                 StatusHeaderSource::Standard => self.set_status_header(header),
-                StatusHeaderSource::Reasoning => self.set_reasoning_status_header(header),
+                StatusHeaderSource::Reasoning => self.set_reasoning_status_header(
+                    StatusHeader::from_summary(None, 0, &header).unwrap_or_else(|| header.into()),
+                ),
             };
         }
     }

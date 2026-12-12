@@ -244,6 +244,7 @@ impl StartupDraftPump {
             tui,
             StartupDraftInitialScreen::Composer,
             StartupDraftSessionAction::NewWhileRunning,
+            settings.brand,
         );
         draft.apply_settings(settings, cwd);
         draft
