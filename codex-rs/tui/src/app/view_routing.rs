@@ -34,6 +34,11 @@ impl App {
         let Some(key) = self.inactive_view_key_from_store(thread_id, Some(store)) else {
             return;
         };
+        if let ThreadBufferedEvent::FeedbackSubmission(feedback) = &event
+            && !self.take_feedback_delivery(feedback)
+        {
+            return;
+        }
         let Some(view) = self.thread_views.get_mut(key) else {
             return;
         };

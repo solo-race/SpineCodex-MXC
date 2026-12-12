@@ -198,7 +198,15 @@ impl App {
         } else {
             AppEvent::ResetTranscriptForThreadSwitch
         });
+        let replay_sender = self.app_event_tx.for_history_replay(thread_id);
+        let live_sender = self.app_event_tx.clone();
+        let live_widget_sender = self.chat_widget.app_event_sender().clone();
+        self.app_event_tx = replay_sender;
+        self.chat_widget.set_app_event_sender(live_widget_sender.for_history_replay_epoch(thread_id, self.app_event_tx.current_history_replay_epoch()));
         self.replay_thread_snapshot(snapshot, resume_restored_queue);
+        self.app_event_tx = live_sender;
+        self.chat_widget.set_app_event_sender(live_widget_sender);
+        self.refresh_spine_tree_view_for_chat_widget();
         self.app_event_tx
             .send(AppEvent::RestoreBackgroundTerminals(thread_id));
         self.adopt_selected_permission_profile();

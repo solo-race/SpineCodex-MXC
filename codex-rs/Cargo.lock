@@ -3173,6 +3173,7 @@ dependencies = [
  "sha1 0.10.6",
  "shlex",
  "similar",
+ "spine-core",
  "sys-locale",
  "tempfile",
  "test-case",
@@ -3222,6 +3223,7 @@ dependencies = [
  "codex-protocol",
  "codex-state",
  "codex-utils-absolute-path",
+ "spine-core",
 ]
 
 [[package]]
@@ -15312,6 +15314,17 @@ dependencies = [
  "tonic",
  "tower",
  "url",
+]
+
+[[package]]
+name = "spine-core"
+version = "0.5.0"
+dependencies = [
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.18",
+ "toml 0.9.11+spec-1.1.0",
 ]
 
 [[package]]

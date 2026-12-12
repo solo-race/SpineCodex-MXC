@@ -45,16 +45,30 @@ impl ChatWidget {
                     StatusDetailsCapitalization::Preserve => trimmed.to_string(),
                 }
             });
-        self.status_state.set_status(StatusIndicatorState {
+        self.apply_status_with_header(StatusIndicatorState {
             header: header.text.clone(),
-            details: details.clone(),
+            header_source: StatusHeaderSource::Standard,
+            details,
             details_max_lines,
-        });
+        }, header)
+    }
+
+    pub(super) fn apply_status_indicator_state(&mut self, status: StatusIndicatorState) -> bool {
+        let header = if status.header_source == StatusHeaderSource::Reasoning {
+            self.reasoning_header.clone().filter(|header| header.text == status.header)
+        } else {
+            None
+        }.unwrap_or_else(|| status.header.clone().into());
+        self.apply_status_with_header(status, header)
+    }
+
+    fn apply_status_with_header(&mut self, status: StatusIndicatorState, header: StatusHeader) -> bool {
+        self.status_state.set_status(status.clone());
         let status_indicator_updated = self.bottom_pane.update_status(
             header,
-            details,
+            status.details,
             StatusDetailsCapitalization::Preserve,
-            details_max_lines,
+            status.details_max_lines,
         );
         let title_uses_status =
             self.local_settings
@@ -86,6 +100,15 @@ impl ChatWidget {
 
     pub(crate) fn status_line_area(&self) -> ratatui::layout::Rect {
         self.bottom_pane.status_line_area()
+    }
+
+    pub(super) fn set_reasoning_status_header(&mut self, header: StatusHeader) -> bool {
+        self.apply_status_with_header(StatusIndicatorState {
+            header: header.text.clone(),
+            header_source: StatusHeaderSource::Reasoning,
+            details: None,
+            details_max_lines: STATUS_DETAILS_DEFAULT_MAX_LINES,
+        }, header)
     }
 
     /// Sets the currently rendered footer status-line value.

@@ -948,3 +948,60 @@ fn auto_daemon_start_failure_exits_with_manual_fallback_hint() -> Result<()> {
     }
     bail!("auto-start did not fail: {}", terminal.screen_contents())
 }
+
+#[test]
+fn local_startup_ignores_upstream_managed_daemon_state() -> Result<()> {
+    for running in [false, true] {
+        let workspace = tempfile::tempdir()?;
+        let home = tempfile::tempdir()?;
+        write_test_config(home.path(), workspace.path())?;
+        let config = home.path().join("config.toml");
+        let contents = std::fs::read_to_string(&config)?;
+        std::fs::write(
+            config,
+            contents.replace(
+                "features.daemon_auto_start = false",
+                "features.daemon_auto_start = true",
+            ),
+        )?;
+        let state = home.path().join("app-server-daemon");
+        let package = home.path().join("packages/app-server-daemon/current");
+        std::fs::create_dir_all(&state)?;
+        std::fs::create_dir_all(&package)?;
+        let pid = format!("{}", std::process::id());
+        std::fs::write(state.join("daemon.pid"), &pid)?;
+        std::fs::write(package.join("sentinel"), "official package")?;
+        let socket = home
+            .path()
+            .join("app-server-control/app-server-control.sock");
+        std::fs::create_dir_all(socket.parent().unwrap())?;
+        let listener = if running {
+            let listener = std::os::unix::net::UnixListener::bind(socket)?;
+            listener.set_nonblocking(true)?;
+            Some(listener)
+        } else {
+            None
+        };
+        let mut terminal = PtyCodex::start(workspace.path(), home, &[])?;
+        terminal.wait_for_startup()?;
+        terminal.write_input(b"/status")?;
+        terminal.wait_for_screen("show current session configuration")?;
+        terminal.read_output(Duration::from_millis(200))?;
+        terminal.write_input(b"\r")?;
+        terminal.wait_for_screen("Model:")?;
+        assert_eq!(std::fs::read_to_string(state.join("daemon.pid"))?, pid);
+        assert_eq!(
+            std::fs::read_to_string(package.join("sentinel"))?,
+            "official package"
+        );
+        assert_eq!(std::fs::read_dir(&state)?.count(), 1);
+        assert_eq!(std::fs::read_dir(&package)?.count(), 1);
+        if let Some(listener) = listener {
+            assert_eq!(
+                listener.accept().unwrap_err().kind(),
+                std::io::ErrorKind::WouldBlock
+            );
+        }
+    }
+    Ok(())
+}

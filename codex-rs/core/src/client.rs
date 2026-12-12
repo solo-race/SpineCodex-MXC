@@ -1288,7 +1288,14 @@ impl ModelClient {
             });
         }
         let is_openai = self.state.provider.info().is_openai();
-        let request_ids = self.state.context_ids.request_ids(self.state.thread_id);
+        let affinity = prompt
+            .spine_tool
+            .as_ref()
+            .and_then(|_| self.prompt_cache_key(responses_metadata));
+        let request_ids = match affinity.as_deref() {
+            Some(namespace) => self.state.context_ids.request_ids_for_namespace(namespace),
+            None => self.state.context_ids.request_ids(self.state.thread_id),
+        };
         let mut prefix = Vec::new();
         let replay_tool = responses_metadata.guardian_replay_tool.as_deref();
         if replay_tool.is_some() && !is_openai {
@@ -1312,11 +1319,20 @@ impl ModelClient {
                     tools: Arc::from(tools),
                 });
             }
+            if let Some(spine_tool) = &prompt.spine_tool {
+                let tools = create_tools_json_for_responses_lite(std::slice::from_ref(spine_tool))?;
+                prefix.push(ResponseItem::AdditionalTools {
+                    id: None,
+                    role: "developer".to_string(),
+                    tools: Arc::from(tools),
+                });
+            }
             replay_tool
                 .map(|declaration| guardian_replay_tools(declaration, input.iter()))
                 .transpose()?
         } else {
-            Some(create_tools_raw_json_for_responses_api(&prompt.tools)?.into())
+            let model_visible_specs = prompt.model_visible_specs();
+            Some(create_tools_raw_json_for_responses_api(&model_visible_specs)?.into())
         };
         if !prompt.base_instructions.text.is_empty() {
             let mut instructions = ContextualUserFragment::into(BaseInstructionsFragment(
@@ -1416,7 +1432,7 @@ impl ModelClient {
             stream_options,
             include,
             service_tier,
-            prompt_cache_key: self.prompt_cache_key(responses_metadata),
+            prompt_cache_key,
             prompt_cache_options: prompt
                 .prompt_cache_ttl
                 .map(|ttl| codex_api::PromptCacheOptions { ttl }),

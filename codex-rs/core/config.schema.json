@@ -1611,6 +1611,18 @@
             },
             "write_stdin_approval": {
               "type": "boolean"
+            },
+            "spine_jit": {
+              "type": "boolean"
+            },
+            "spine_spawn": {
+              "type": "boolean"
+            },
+            "spine_status": {
+              "type": "boolean"
+            },
+            "spinetree_memory_projection": {
+              "type": "boolean"
             }
           },
           "type": "object"
@@ -8237,6 +8249,18 @@
     },
     "WorkspaceRootsToml": {
       "type": "object"
+    },
+    "SpineSpawnConfigToml": {
+      "additionalProperties": false,
+      "properties": {
+        "max_concurrent_threads_per_session": {
+          "description": "Maximum concurrent threads in one Spine Spawn session, including the root.",
+          "format": "uint",
+          "minimum": 1.0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
     }
   },
   "description": "Base config deserialized from ~/.codex/config.toml.",
@@ -9213,6 +9237,18 @@
         },
         "write_stdin_approval": {
           "type": "boolean"
+        },
+        "spine_jit": {
+          "type": "boolean"
+        },
+        "spine_spawn": {
+          "type": "boolean"
+        },
+        "spine_status": {
+          "type": "boolean"
+        },
+        "spinetree_memory_projection": {
+          "type": "boolean"
         }
       },
       "type": "object"
@@ -9712,6 +9748,22 @@
       ],
       "default": null,
       "description": "Windows-specific configuration."
+    },
+    "spine_config_file": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/AbsolutePathBuf"
+        }
+      ],
+      "description": "Optional Spine SDK configuration file. Relative paths are resolved by the normal layered config loader before this typed config is built."
+    },
+    "spine_spawn": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/SpineSpawnConfigToml"
+        }
+      ],
+      "description": "Settings for child threads created through `spine.spawn`."
     }
   },
   "title": "ConfigToml",

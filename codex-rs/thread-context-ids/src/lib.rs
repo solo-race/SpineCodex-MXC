@@ -43,11 +43,14 @@ impl ThreadContextIds {
 
     /// Derives IDs for the prompt-only items rebuilt on each request.
     pub fn request_ids(&self, thread: ThreadId) -> RequestIds {
+        self.request_ids_for_namespace(&thread.to_string())
+    }
+
+    pub fn request_ids_for_namespace(&self, namespace: &str) -> RequestIds {
         RequestIds(match &self.0 {
-            Allocator::Uuid => RequestAllocator::Uuid(Uuid::new_v5(
-                &Uuid::NAMESPACE_OID,
-                thread.to_string().as_bytes(),
-            )),
+            Allocator::Uuid => {
+                RequestAllocator::Uuid(Uuid::new_v5(&Uuid::NAMESPACE_OID, namespace.as_bytes()))
+            }
         })
     }
 }
