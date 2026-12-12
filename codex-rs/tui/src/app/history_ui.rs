@@ -149,9 +149,8 @@ impl App {
                 if let Some(last) = self.transcript_cells.last_mut() {
                     *last = cell;
                 }
-                let view = self.thread_views.current_mut();
-                if let Some(Overlay::Transcript(transcript)) = &mut view.overlay {
-                    transcript.replace_cells(view.transcript_cells.clone());
+                if let Some(Overlay::Transcript(transcript)) = &mut self.overlay {
+                    transcript.replace_cells(self.thread_views.current().transcript_cells.clone());
                     tui.frame_requester().schedule_frame();
                 }
                 self.finish_required_stream_reflow(tui)?;
