@@ -44,6 +44,40 @@ def matrix_targets(text: str) -> set[str]:
     return set(re.findall(r"^\s+target: ([a-z0-9_-]+)$", text, flags=re.MULTILINE))
 
 
+def run_workflow_step(text: str, name: str, output_var: str, **env: str) -> str:
+    step = re.search(
+        rf"(?ms)^      - name: {re.escape(name)}\n"
+        r".*?^        run: \|\n(.*?)(?=^      - |^  [a-z0-9-]+:|\Z)",
+        text,
+    )
+    if step is None:
+        raise AssertionError(f"Missing workflow run step: {name}")
+    with tempfile.TemporaryDirectory() as tmp:
+        output = Path(tmp) / "output"
+        subprocess.run(
+            ["bash", "-c", textwrap.dedent(step.group(1))],
+            cwd=ROOT,
+            env={"PATH": os.environ["PATH"], output_var: str(output)} | env,
+            capture_output=True,
+            check=True,
+            text=True,
+        )
+        return output.read_text(encoding="utf-8")
+
+
+def unix_builds(text: str, *, linux_x64_only: bool) -> list[dict[str, str]]:
+    output = run_workflow_step(
+        text,
+        "Select Unix build targets",
+        "GITHUB_OUTPUT",
+        LINUX_X64_ONLY=str(linux_x64_only).lower(),
+    )
+    key, separator, value = output.strip().partition("=")
+    if not separator or key != "include":
+        raise AssertionError(f"Unexpected Unix matrix output: {output}")
+    return json.loads(value)
+
+
 class SpineReleaseWorkflowTest(unittest.TestCase):
     def test_native_build_toolchains_match_the_workspace(self) -> None:
         channel = tomllib.loads(
@@ -230,7 +264,9 @@ class SpineReleaseWorkflowTest(unittest.TestCase):
             },
         )
 
-        self.assertEqual(matrix_targets(text), NATIVE_TARGETS)
+        targets = matrix_targets(text)
+        targets.update(build["target"] for build in unix_builds(text, linux_x64_only=False))
+        self.assertEqual(targets, NATIVE_TARGETS)
         self.assertIn('pkg.name !== "@spinejit/spine-codex"', text)
         self.assertIn("Object.keys(pkg.bin).length !== 1", text)
         self.assertIn("const expectedDependencies = Object.fromEntries(", text)
@@ -246,6 +282,51 @@ class SpineReleaseWorkflowTest(unittest.TestCase):
         self.assertNotIn("codesigning", text)
         self.assertNotIn("codex-runners", text)
         self.assertNotIn("self-hosted", text)
+
+    def test_manual_linux_x64_release_uploads_only_the_native_artifact(self) -> None:
+        text = workflow_text(SPINE_WORKFLOW)
+        full = unix_builds(text, linux_x64_only=False)
+        self.assertEqual(len(full), 4)
+        self.assertEqual(
+            unix_builds(text, linux_x64_only=True),
+            [{"runner": "ubuntu-24.04", "target": "x86_64-unknown-linux-musl"}],
+        )
+        self.assertIn(
+            "github.event_name == 'workflow_dispatch' && inputs.linux_x64_only == true",
+            text,
+        )
+        self.assertIn("include: ${{ fromJSON(needs.metadata.outputs.unix_builds) }}", text)
+        self.assertIn(
+            "  build-windows:\n"
+            "    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.linux_x64_only }}",
+            text,
+        )
+        package = text.split("\n  package:\n", 1)[1].split("\n  smoke:\n", 1)[0]
+        # A skipped Windows build also skips the all-platform npm package job.
+        self.assertRegex(package, r"(?m)^      - build-windows$")
+        self.assertNotRegex(package, r"(?m)^    if:")
+
+    def test_hosted_release_reduces_parallelism_only_on_linux_x64(self) -> None:
+        text = workflow_text(SPINE_WORKFLOW)
+        for target, jobs in (
+            ("x86_64-unknown-linux-musl", 2),
+            ("aarch64-unknown-linux-musl", 4),
+        ):
+            with self.subTest(target=target):
+                output = run_workflow_step(
+                    text,
+                    "Configure hosted Linux release profile",
+                    "GITHUB_ENV",
+                    TARGET=target,
+                )
+                self.assertEqual(
+                    output.splitlines(),
+                    [
+                        f"CARGO_BUILD_JOBS={jobs}",
+                        "CARGO_PROFILE_RELEASE_LTO=false",
+                        "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16",
+                    ],
+                )
 
     def test_native_packages_publish_before_the_root_package(self) -> None:
         text = workflow_text(SPINE_WORKFLOW)
