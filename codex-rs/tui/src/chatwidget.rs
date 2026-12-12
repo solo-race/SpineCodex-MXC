@@ -1362,10 +1362,6 @@ impl ChatWidget {
         }
     }
 
-    pub(crate) fn app_event_sender(&self) -> &AppEventSender {
-        &self.app_event_tx
-    }
-
     pub(crate) fn set_app_event_sender(&mut self, sender: AppEventSender) {
         self.app_event_tx = sender;
     }
