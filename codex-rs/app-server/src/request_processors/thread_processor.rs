@@ -2660,7 +2660,7 @@ impl ThreadRequestProcessor {
             .await;
         let restored_settings = super::thread_summary::thread_settings_from_config_snapshot(
             &codex_thread.config_snapshot().await,
-        );
+        )?;
         thread_state.lock().await.refresh_listener_settings(
             &codex_thread,
             watch_registration,
@@ -4152,21 +4152,21 @@ impl ThreadRequestProcessor {
             .await;
 
         for thread_id in thread_ids {
+            if self.thread_manager.get_thread(thread_id).await.is_ok()
+                || self.thread_state_manager.has_subscribers(thread_id).await
+            {
+                continue;
+            }
+            // Revert can remove the runtime temporarily while retaining its subscriptions.
+            // Acquire the list permit before the resume lock, in the same order as cold resume.
+            let Ok(_thread_list_state_permit) = self.acquire_thread_list_state_permit().await else {
+                continue;
+            };
             let _goal_resume_guard = self.thread_state_manager.lock_goal_resume(thread_id).await;
             if self.thread_manager.get_thread(thread_id).await.is_err()
                 && !self.thread_state_manager.has_subscribers(thread_id).await
             {
-                // Revert temporarily removes the runtime while retaining subscriptions/state.
-                // Reconcile only after its remove/reload transaction has finished. Connection
-                // removal above is not delayed, so held listeners still idle-unload normally.
-                let _thread_list_state_permit = self
-                    .thread_list_state_permit
-                    .acquire()
-                    .await
-                    .unwrap_or_else(|_| unreachable!("thread-list semaphore is never closed"));
-                if self.thread_manager.get_thread(thread_id).await.is_err() {
-                    self.finalize_thread_teardown(thread_id).await;
-                }
+                self.finalize_thread_teardown(thread_id).await;
             }
         }
     }

@@ -970,7 +970,7 @@ impl RolloutDebugRedactor {
                 realtime_active: item.realtime_active,
             },
             RolloutItem::WorldState(item) => DebugRolloutRecord::WorldState { full: item.full },
-            RolloutItem::EventMsg { event: event, .. } => DebugRolloutRecord::Event {
+            RolloutItem::EventMsg { event, .. } => DebugRolloutRecord::Event {
                 event: redact_event(event),
             },
             RolloutItem::TokenUsageRecord(record) => DebugRolloutRecord::TokenUsageRecord {

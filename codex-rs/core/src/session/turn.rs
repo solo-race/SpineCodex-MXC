@@ -2159,6 +2159,7 @@ impl SamplingInput {
         let state = session.state.lock().await;
         Self {
             history: state.clone_model_context(),
+            // Usage checkpoints index retained, not projected, history.
             input_item_count: state.history.raw_items().len(),
             native_realtime_origin: super::InputOrigin::for_tools(turn),
         }
