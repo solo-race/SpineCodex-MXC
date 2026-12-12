@@ -2649,6 +2649,8 @@ impl ThreadManagerState {
                 request.fork_persistence = match &inheritance.prepared_fork {
                     Some(fork) => ForkPersistence::Referenced {
                         history_base: fork.history_base,
+                        last_inherited_turn_id: fork.last_inherited_turn_id.clone(),
+                        inherited_history_visibility: InheritedHistoryVisibility::Full,
                         inherited_item_count: fork.complete_history.as_ref().ok_or_else(|| CodexErr::Fatal("sampling-boundary fork requires complete history".to_string()))?.len(),
                     },
                     None => ForkPersistence::CopiedDeferred,
@@ -2767,16 +2769,19 @@ impl ThreadManagerState {
             .len();
         (options.client_mcp_extensions, options.prompt_cache_key) =
             self.inherited_child_settings(parent_thread_id).await;
-        let mut request =
-            ThreadSpawnRequest::new(options, Arc::clone(&self.auth_manager), agent_control);
+        let (auth_manager, runtime_auth) = self.inherited_child_auth(parent_thread_id).await;
+        let mut request = ThreadSpawnRequest::new(options, auth_manager, agent_control);
+        request.inherited_runtime_auth = Some(runtime_auth);
         request.parent_thread_id = parent_thread_id;
         request.forked_from_thread_id = Some(prepared.source_thread_id);
         request.fork_persistence = ForkPersistence::Referenced {
             history_base: prepared.history_base,
+            last_inherited_turn_id: prepared.last_inherited_turn_id.clone(),
+            inherited_history_visibility: InheritedHistoryVisibility::Full,
             inherited_item_count,
         };
         request.inherited_exec_policy = inherited_exec_policy;
-        request.spawn_service_tier = spawn_service_tier;
+        request.child_service_tier = spawn_service_tier.map(ChildServiceTier::Requested);
         let result = Box::pin(self.spawn_thread(request)).await;
         drop(prepared);
         result

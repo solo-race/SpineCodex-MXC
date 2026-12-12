@@ -1288,11 +1288,9 @@ impl ModelClient {
             });
         }
         let is_openai = self.state.provider.info().is_openai();
-        let affinity = prompt
-            .spine_tool
-            .as_ref()
-            .and_then(|_| self.prompt_cache_key(responses_metadata));
-        let request_ids = match affinity.as_deref() {
+        let prompt_cache_key = self.prompt_cache_key(responses_metadata);
+        let affinity = prompt.spine_tool.as_ref().and(prompt_cache_key.as_ref());
+        let request_ids = match affinity.map(String::as_str) {
             Some(namespace) => self.state.context_ids.request_ids_for_namespace(namespace),
             None => self.state.context_ids.request_ids(self.state.thread_id),
         };

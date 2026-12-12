@@ -96,11 +96,12 @@ impl LocalAgentControl {
                 }
                 if !matches!(thread.agent_status().await, AgentStatus::Shutdown)
                     && let Err(error) = state
-                        .send_op(
-                            agent_id,
+                        .send_pinned_op(
+                            &thread,
                             Op::Shutdown {},
                             /*parent_turn_id*/ None,
                             /*root_turn_id*/ None,
+                            /*residency_guard*/ None,
                             /*message_delivery*/ None,
                         )
                         .await
@@ -117,7 +118,7 @@ impl LocalAgentControl {
             Err(error) => failures.push(error.to_string()),
         }
         let _ = state.remove_thread(&agent_id).await;
-        self.forget_v2_residency(agent_id);
+        self.runtime.forget_v2_residency(agent_id);
         if let Some(agent_path) = self
             .runtime
             .registry

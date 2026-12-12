@@ -50,7 +50,7 @@ impl LocalAgentControl {
                 return Err(error);
             }
         };
-        let result = self.send_input(thread_id, input, start_options).await;
+        let result = self.send_input(thread_id, input.into_iter().map(codex_user_input::ResolvedUserInput::from_client).collect(), start_options).await;
         if result.is_err() {
             self.release_execution_reservation(agent_path);
         }

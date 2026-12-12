@@ -45,7 +45,6 @@ use codex_protocol::protocol::SessionSource;
 use codex_protocol::protocol::SubAgentSource;
 use codex_protocol::protocol::ThreadHistoryMode;
 use codex_thread_store::LoadThreadHistoryParams;
-use std::sync::Arc;
 
 fn sanitize_forked_rollout_item(
     item: &mut RolloutItem,
@@ -447,11 +446,6 @@ pub(super) async fn prepare_forked_history(
                 let mut history =
                     load_agent_model_context(state, parent_thread_id, parent_history_mode)
                         .await?
-                        .ok_or_else(|| {
-                            CodexErr::Fatal(format!(
-                                "parent thread history unavailable for fork: {parent_thread_id}"
-                            ))
-                        })?
                         .items;
                 if !crate::spine::truncate_to_current_sampling_start(&mut history) {
                     return Err(CodexErr::Fatal(format!(
@@ -497,11 +491,6 @@ pub(super) async fn prepare_forked_history(
                     ThreadHistoryMode::Legacy,
                 )
                 .await?
-                .ok_or_else(|| {
-                    CodexErr::Fatal(format!(
-                        "parent thread history unavailable for fork: {parent_thread_id}"
-                    ))
-                })?
                 .items;
                 if !crate::spine::is_canonical_rollout(&items)
                     .map_err(|error| CodexErr::Fatal(error.to_string()))?

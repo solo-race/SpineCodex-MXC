@@ -63,6 +63,10 @@ impl Session {
             .reconstruct_history_from_rollout(&turn, transformed)
             .await;
         let (window_number, window_ids) = self.next_auto_compact_window().await;
+        let fallback_resume = {
+            let state = self.state.lock().await;
+            self.compaction_resume_metadata(&state)
+        };
         let mut history = prefix.to_vec();
         history.push(RolloutItem::Compacted(Box::new(CompactedItem {
             message: String::new(),
@@ -84,6 +88,7 @@ impl Session {
                 rejected_audio_file_ids: reconstruction.rejected_audio_file_ids.into(),
                 next_item_ordinal: Some(codex_history::next_model_id_ordinals(prefix).0),
                 dynamic_tools: None,
+                ..fallback_resume
             }),
         })));
         if let Some(snapshot) = reconstruction.world_state_baseline {

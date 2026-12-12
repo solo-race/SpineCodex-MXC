@@ -632,7 +632,7 @@ pub(crate) async fn run_turn(
                 .await?
             }
         };
-        let sampling_request_result = async {
+        let sampling_request_result: CodexResult<_> = async {
             super::time_reminder::maybe_record_current_time_reminder(
                 sess.as_ref(),
                 turn_context.as_ref(),

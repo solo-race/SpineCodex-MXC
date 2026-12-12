@@ -92,7 +92,7 @@ impl LocalAgentControl {
             .subagent_limit_override()
             .or_else(|| limiter.configured_limit())
             .unwrap_or(usize::MAX);
-        if limiter.active.load(Ordering::Acquire) < max_threads {
+        if limiter.has_capacity(max_threads) {
             Ok(())
         } else {
             Err(
@@ -144,12 +144,12 @@ impl AgentExecutionLimiter {
         self.max_threads.get().copied().unwrap_or(usize::MAX)
     }
 
-    fn has_capacity(&self) -> bool {
+    fn has_capacity(&self, max_threads: usize) -> bool {
         let state = self
             .state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        state.active.saturating_add(state.pending) < self.max_threads()
+        state.active.saturating_add(state.pending) < max_threads
     }
 
     fn reserve(self: Arc<Self>, count: usize) -> CodexResult<Vec<AgentExecutionReservation>> {

@@ -23,7 +23,6 @@ use crate::codex_thread::ThreadConfigSnapshot;
 use crate::config::PermissionProfileSnapshot;
 use crate::thread_manager::StartThreadOptions;
 use codex_features::Feature;
-use codex_history::RolloutItem;
 use codex_protocol::dynamic_tools::DynamicToolSpec;
 use codex_protocol::error::AgentErrorContext;
 use codex_protocol::intersect_effective_permission_profiles;
@@ -51,6 +50,7 @@ pub(crate) struct PreparedAgentSpawn {
     spawn_started_at: Instant,
     residency_reservation: Option<Duration>,
     config: Config,
+    child_thread_id: ThreadId,
     options: SpawnAgentOptions,
     parent_thread_id: Option<ThreadId>,
     multi_agent_version: MultiAgentVersion,
@@ -388,11 +388,25 @@ impl LocalAgentControl {
                     ),
                 },
             };
+            let child_thread_id = state.child_thread_id_generator.as_ref().map_or_else(
+                || self.runtime.generate_thread_id(),
+                |generate| generate(parent_thread_id),
+            );
+            let (residency_slot, residency_reservation) = if multi_agent_version.uses_v2_runtime()
+                && is_v2_resident_session_source(&session_source)
+            {
+                let started_at = Instant::now();
+                let slot = self.reserve_v2_residency_slot(&state, &config, &membership, child_thread_id).await?;
+                (Some(slot), Some(started_at.elapsed()))
+            } else {
+                (None, None)
+            };
             prepared.push(PreparedAgentSpawn {
                 membership: membership.clone(),
                 spawn_started_at,
-                residency_reservation: None,
+                residency_reservation,
                 config: config.clone(),
+                child_thread_id,
                 options: request.options,
                 parent_thread_id: Some(parent_thread_id),
                 multi_agent_version,
@@ -400,7 +414,7 @@ impl LocalAgentControl {
                 session_source: Some(session_source),
                 agent_metadata,
                 reservation,
-                residency_slot: None,
+                residency_slot,
                 execution_reservation: Some(execution_reservation),
                 inheritance,
             });
@@ -415,7 +429,7 @@ impl LocalAgentControl {
     ) -> CodexResult<LiveAgent> {
         let (agent, _) =
             Box::pin(self.spawn_prepared_agent_internal(
-                SpawnInitialInput::UserInput(initial_input),
+                SpawnInitialInput::UserInput(initial_input.into_iter().map(ResolvedUserInput::from_client).collect()),
                 prepared,
             ))
             .await?;
@@ -990,6 +1004,7 @@ impl LocalAgentControl {
                 spawn_started_at,
                 residency_reservation,
                 config,
+                child_thread_id,
                 options,
                 parent_thread_id,
                 multi_agent_version,
@@ -1020,6 +1035,7 @@ impl LocalAgentControl {
             spawn_started_at,
             residency_reservation,
             config,
+            child_thread_id,
             options,
             parent_thread_id,
             multi_agent_version,
@@ -1216,7 +1232,7 @@ impl LocalAgentControl {
                         prepared,
                         self.clone(),
                         parent_thread_id,
-                        inherited_exec_policy,
+                        inheritance.exec_policy,
                         options.service_tier.clone(),
                     )
                     .await
@@ -1227,7 +1243,7 @@ impl LocalAgentControl {
                         start_options,
                         self.clone(),
                         parent_thread_id,
-                        inherited_exec_policy,
+                        inheritance.exec_policy,
                         options.service_tier.clone(),
                     )
                     .await
@@ -1342,7 +1358,7 @@ impl LocalAgentControl {
                     self.release_execution_reservation(agent_path);
                 }
                 let _ = state.remove_thread(&new_thread.thread_id).await;
-                self.forget_v2_residency(new_thread.thread_id);
+                self.runtime.forget_v2_residency(new_thread.thread_id);
                 self.runtime
                     .registry
                     .release_spawned_thread(new_thread.thread_id);
@@ -1534,9 +1550,8 @@ impl LocalAgentControl {
                 include_history: false,
             })
             .await?;
-        let history =
-            load_agent_model_context(&state, thread_id, stored_thread.history_mode).await?;
-        self.ensure_resume_history_in_session(thread_id, &history.items, required_session_id)
+        let resumed_history = state.load_resumed_history(&stored_thread, &config).await?;
+        self.ensure_resume_history_in_session(thread_id, &resumed_history.history, required_session_id)
             .await?;
         let resumed_agent_path = stored_thread
             .agent_path
@@ -1546,8 +1561,7 @@ impl LocalAgentControl {
             .map_err(|err| CodexErr::InvalidRequest(format!("invalid stored agent path: {err}")))?;
         let resumed_agent_nickname = stored_thread.agent_nickname.clone();
         let resumed_agent_role = stored_thread.agent_role.clone();
-        let initial_history =
-            InitialHistory::Resumed(state.load_resumed_history(&stored_thread, &config).await?);
+        let initial_history = InitialHistory::Resumed(resumed_history);
         let parent_thread_id = stored_thread.parent_thread_id;
         let multi_agent_version = state
             .effective_multi_agent_version_for_spawn(

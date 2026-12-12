@@ -493,6 +493,9 @@ fn spawn_options(
     let catalog = ResolvedModelMessages::from_model(&step.settings.model_info).multi_agent();
     SpawnAgentOptions {
         fork_parent_spawn_call_id: Some(call_id.to_string()),
+        inherited_client_metadata: turn.turn_metadata_state.client_metadata_for_child(),
+        request_country: step.settings.request_country().clone(),
+        service_tier: None,
         fork_mode: Some(SpawnAgentForkMode::FullHistoryAtSamplingStart),
         parent_thread_id: Some(session.thread_id),
         parent_turn_id: Some(turn.sub_id.clone()),
@@ -508,6 +511,8 @@ fn spawn_options(
                     &config.multi_agent_v2,
                     catalog,
                     !config.update_plan_enabled && config.model_catalog.is_none(),
+                    session.services.local_agent_runtime.subagent_limit_override(),
+                    config.features.enabled(codex_features::Feature::ConfigTools),
                 )
             },
         ),

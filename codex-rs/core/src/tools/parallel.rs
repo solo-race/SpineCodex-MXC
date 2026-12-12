@@ -224,14 +224,14 @@ impl DirectSpineResponseGroup {
                 if state
                     .spawn_calls
                     .iter()
-                    .all(|candidate| candidate.call_id != call.call_id) =>
+                    .all(|candidate| candidate.call_id.as_str() != call.call_id.as_str()) =>
             {
                 let arguments = match &call.payload {
                     ToolPayload::Function { arguments } => arguments.clone(),
                     _ => String::new(),
                 };
                 state.spawn_calls.push(DirectSpineSpawnCall {
-                    call_id: call.call_id.clone(),
+                    call_id: call.call_id.to_string(),
                     arguments,
                 });
             }

@@ -1942,6 +1942,7 @@ fn redact_event(event: EventMsg) -> DebugEvent {
         | EventMsg::AuthRecoveryStarted(_)
         | EventMsg::AuthRecoveryCompleted(_)
         | EventMsg::ThreadQueueChanged(_)
+        | EventMsg::PermissionReplyError { .. }
         | EventMsg::SubAgentActivity(_) => {}
     }
     debug
@@ -1953,13 +1954,14 @@ macro_rules! event_kinds {
         fn event_kind(event: &EventMsg) -> &'static str {
             match event {
                 EventMsg::NetworkApprovalResolved { .. } => "network_approval_resolved",
+                EventMsg::PermissionReplyError { .. } => "permission_reply_error",
                 $(EventMsg::$variant $(($payload))? => $kind,)*
             }
         }
 
         fn is_known_event_type(kind: &str) -> bool {
             // Native serde also accepts these aliases for the historical task tags.
-            matches!(kind, $($kind)|* | "network_approval_resolved" | "turn_started" | "turn_complete")
+            matches!(kind, $($kind)|* | "network_approval_resolved" | "permission_reply_error" | "turn_started" | "turn_complete")
         }
     };
 }
