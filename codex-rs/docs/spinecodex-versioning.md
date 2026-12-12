@@ -8,8 +8,8 @@ SpineCodex has separate release and protocol identities:
   use this pin, not the upstream workspace version. The release workflow validates
   pushed `v<version>` tags against this same `PRODUCT_VERSION` constant; a tag
   matching only the compatibility/workspace version is rejected.
-- Codex compatibility: `0.170.0`, tag `rust-v0.170.0`, commit
-  `29eb79e9866b3262a777fdf8195c1b9e63684c91`. The single version source is
+- Codex compatibility: `0.177.3`, tag `rust-v0.177.3`, commit
+  `58a34cdec07973026e933ce8ee6d436df11d22b9`. The single version source is
   `[workspace.package].version` in `codex-rs/Cargo.toml`. Rust crates inherit it
   via `version.workspace = true`; install-context derives `CODEX_COMPAT_VERSION`
   from `env!("CARGO_PKG_VERSION")` and `CODEX_UPSTREAM_TAG` with `concat!`.

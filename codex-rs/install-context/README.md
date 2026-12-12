@@ -4,8 +4,8 @@
 protocol identity. Product-facing output uses the independently pinned
 `PRODUCT_VERSION` (`0.6.0`); the upstream workspace/package version is not the
 SpineCodex release version. Update this pin only when choosing a product release.
-Remote compatibility follows Codex `rust-v0.170.0`, commit
-`29eb79e9866b3262a777fdf8195c1b9e63684c91`.
+Remote compatibility follows Codex `rust-v0.177.3`, commit
+`58a34cdec07973026e933ce8ee6d436df11d22b9`.
 
 `codex-rs/Cargo.toml`'s `workspace.package.version` is the single compatibility
 version source. This crate inherits it: `CODEX_COMPAT_VERSION` uses
