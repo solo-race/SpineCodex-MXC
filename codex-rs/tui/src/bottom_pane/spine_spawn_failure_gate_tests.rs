@@ -7,7 +7,8 @@ use crate::bottom_pane::CancellationEvent;
 use crate::bottom_pane::bottom_pane_view::BottomPaneView;
 use crate::keymap::RuntimeKeymap;
 use codex_app_server_protocol::ToolRequestUserInputOption;
-use codex_app_server_protocol::ToolRequestUserInputParams;
+use codex_app_server_protocol::RequestId;
+use codex_protocol::ThreadId;
 use codex_app_server_protocol::ToolRequestUserInputQuestion;
 use crossterm::event::KeyCode;
 use crossterm::event::KeyEvent;
@@ -17,11 +18,10 @@ use ratatui::layout::Rect;
 use ratatui::style::Color;
 use tokio::sync::mpsc::unbounded_channel;
 
-fn request() -> ToolRequestUserInputParams {
-    ToolRequestUserInputParams {
-        thread_id: "00000000-0000-0000-0000-000000000001".to_string(),
-        turn_id: "turn-1".to_string(),
-        item_id: "call-1".to_string(),
+fn request() -> UserInputRequest {
+    UserInputRequest {
+        thread_id: ThreadId::from_string("00000000-0000-0000-0000-000000000001").unwrap(),
+        request_id: RequestId::Integer(41),
         questions: vec![ToolRequestUserInputQuestion {
             id: QUESTION_ID.to_string(),
             header: "Spawn failed".to_string(),
@@ -45,7 +45,6 @@ fn request() -> ToolRequestUserInputParams {
             ]),
         }],
         is_blocking: true,
-        auto_resolution_ms: None,
     }
 }
 
@@ -72,8 +71,8 @@ fn enter_returns_the_selected_action() {
     else {
         panic!("expected thread-scoped user input answer event");
     };
-    assert_eq!(thread_id.to_string(), request().thread_id);
-    assert_eq!(id, "turn-1");
+    assert_eq!(thread_id, request().thread_id);
+    assert_eq!(id, request().request_id);
     assert_eq!(
         response
             .answers
@@ -103,8 +102,8 @@ fn number_key_selects_retry_and_esc_is_a_noop() {
     else {
         panic!("expected thread-scoped user input answer event");
     };
-    assert_eq!(thread_id.to_string(), request().thread_id);
-    assert_eq!(id, "turn-1");
+    assert_eq!(thread_id, request().thread_id);
+    assert_eq!(id, request().request_id);
     assert_eq!(
         response
             .answers
@@ -155,4 +154,18 @@ fn renders_native_white_summary_and_explained_actions() {
             "failure summary must use the native terminal foreground color"
         );
     }
+}
+
+
+#[test]
+fn only_the_matching_native_request_can_dismiss_the_gate() {
+    let (mut view, _rx) = view_and_receiver();
+    assert!(!view.dismiss_app_server_request(&ResolvedAppServerRequest::UserInput {
+        request_id: RequestId::Integer(42),
+    }));
+    assert!(!view.is_complete());
+    assert!(view.dismiss_app_server_request(&ResolvedAppServerRequest::UserInput {
+        request_id: request().request_id,
+    }));
+    assert!(view.is_complete());
 }

@@ -253,7 +253,7 @@ impl StatusIndicatorWidget {
 
     #[cfg(test)]
     pub(crate) fn header_is_reasoning(&self) -> bool {
-        self.header_is_reasoning
+        self.header.is_reasoning()
     }
 
     #[cfg(test)]
@@ -489,12 +489,9 @@ mod tests {
         );
         let previous = Instant::now() - Duration::from_secs(/*secs*/ 1);
         row.header_started_at = previous;
-        row.update_header("Working".to_owned(), /*header_is_reasoning*/ false);
+        row.update_header("Working".to_owned());
         assert_eq!(row.header_started_at, previous);
-        row.update_header(
-            "Mapping the app structure".to_owned(),
-            /*header_is_reasoning*/ true,
-        );
+        row.update_header(StatusHeader::from_summary(None, 0, "Mapping the app structure").expect("reasoning heading"));
         assert!(row.header_started_at > previous);
     }
 
