@@ -2547,6 +2547,7 @@ async fn hosted_child_reuses_live_ephemeral_mapping_on_resume() -> anyhow::Resul
         .resume_thread_with_history(
             child_config,
             InitialHistory::Resumed(ResumedHistory {
+                spine_history: None,
                 history_revision: history.revision,
                 conversation_id: thread_id,
                 history: Arc::new(history.items),

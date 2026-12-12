@@ -6890,6 +6890,7 @@ async fn compaction_persists_resume_metadata_and_companion_records() {
     // A crash can leave only the checkpoint. An empty grant must still deny all environments.
     let checkpoint_only = |conversation_id| {
         InitialHistory::Resumed(ResumedHistory {
+            spine_history: None,
             history_revision: None,
             conversation_id,
             history: Arc::new(vec![RolloutItem::Compacted(compacted.clone())]),
@@ -14970,7 +14971,7 @@ async fn prefix_compaction_preserves_live_suffix_and_rejects_stale_generation() 
                     turn.to_turn_context_item(),
                     WorldStateSnapshot::default(),
                     Default::default(),
-                    CompactedHistoryInstallation::Prefix {
+                    CompactedHistoryInstallation::Prefix(PrefixCompactionInstallation {
                         reset_world_state_sections: Vec::new(),
                         prefix: CompactionPrefix {
                             generation: prefix.generation + u64::from(stale),
@@ -14983,7 +14984,7 @@ async fn prefix_compaction_preserves_live_suffix_and_rejects_stale_generation() 
                         reviewer_compaction_hash: None,
                         turn_context: &turn,
                         started_item: None,
-                    },
+                    }),
                 )
                 .await?;
             assert_eq!(installed, !stale);
@@ -15118,7 +15119,7 @@ async fn spine_prefix_compaction_uses_projected_suffix_atomically(
             turn.to_turn_context_item(),
             WorldStateSnapshot::default(),
             Default::default(),
-            CompactedHistoryInstallation::Prefix {
+            CompactedHistoryInstallation::Prefix(PrefixCompactionInstallation {
                 reset_world_state_sections: Vec::new(),
                 prefix,
                 prefix_context: Vec::new(),
@@ -15128,7 +15129,7 @@ async fn spine_prefix_compaction_uses_projected_suffix_atomically(
                 reviewer_compaction_hash: None,
                 turn_context: &turn,
                 started_item: None,
-            },
+            }),
         )
         .await;
     if rewrite_prefix || fail_checkpoint {

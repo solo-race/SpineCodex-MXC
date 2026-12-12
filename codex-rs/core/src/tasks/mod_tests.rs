@@ -130,6 +130,7 @@ async fn subagent_lifecycle_counts_each_regular_attempt_with_bounded_labels() {
         &session.services.thread_extension_data,
         &child,
         &InitialHistory::Resumed(ResumedHistory {
+            spine_history: None,
             conversation_id: session.thread_id,
             history: Arc::new(inherited),
             history_revision: None,

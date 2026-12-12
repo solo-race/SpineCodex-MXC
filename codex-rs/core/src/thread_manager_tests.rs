@@ -201,6 +201,7 @@ async fn fork_fails_when_the_source_mapping_is_unavailable() {
     config.ephemeral = true;
     let meta = SessionMeta::default();
     let history = InitialHistory::Resumed(ResumedHistory {
+        spine_history: None,
         history_revision: None,
         conversation_id: meta.id,
         history: Arc::new(vec![RolloutItem::SessionMeta(Box::new(SessionMetaLine {

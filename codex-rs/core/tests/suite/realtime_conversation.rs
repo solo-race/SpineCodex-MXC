@@ -4616,6 +4616,7 @@ async fn explicit_recovery_dispatches_the_committed_handoff_on_its_receiving_tur
         .resume_thread_with_history(
             test.config.clone(),
             InitialHistory::Resumed(codex_history::ResumedHistory {
+                spine_history: None,
                 conversation_id: thread_id,
                 history: Arc::new(context.items),
                 history_revision: context.revision,

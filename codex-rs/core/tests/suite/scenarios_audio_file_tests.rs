@@ -464,6 +464,7 @@ async fn restart_tool_audio_thread(
         .resume_thread_with_history(
             resumed_config,
             codex_history::InitialHistory::Resumed(codex_history::ResumedHistory {
+                spine_history: None,
                 history_revision: None,
                 conversation_id: stored.thread_id,
                 history: Arc::new(stored.items),

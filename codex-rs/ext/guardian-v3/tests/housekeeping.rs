@@ -1227,6 +1227,7 @@ impl ReviewerFixture {
             .await?;
         resume.initial_history =
             codex_history::InitialHistory::Resumed(codex_history::ResumedHistory {
+                spine_history: None,
                 history_revision: None,
                 conversation_id: root,
                 history: Arc::new(history.items),
