@@ -24,8 +24,6 @@ RELEASE_NOTES_DIR = ROOT / "codex-rs" / "docs"
 NATIVE_TARGETS = {
     "x86_64-unknown-linux-musl",
     "aarch64-unknown-linux-musl",
-    "x86_64-apple-darwin",
-    "aarch64-apple-darwin",
     "x86_64-pc-windows-msvc",
     "aarch64-pc-windows-msvc",
 }
@@ -267,6 +265,7 @@ class SpineReleaseWorkflowTest(unittest.TestCase):
         targets = matrix_targets(text)
         targets.update(build["target"] for build in unix_builds(text, linux_x64_only=False))
         self.assertEqual(targets, NATIVE_TARGETS)
+        self.assertNotRegex(text, r"macos-|darwin")
         self.assertIn('pkg.name !== "@spinejit/spine-codex"', text)
         self.assertIn("Object.keys(pkg.bin).length !== 1", text)
         self.assertIn("const expectedDependencies = Object.fromEntries(", text)
@@ -286,7 +285,7 @@ class SpineReleaseWorkflowTest(unittest.TestCase):
     def test_manual_linux_x64_release_uploads_only_the_native_artifact(self) -> None:
         text = workflow_text(SPINE_WORKFLOW)
         full = unix_builds(text, linux_x64_only=False)
-        self.assertEqual(len(full), 4)
+        self.assertEqual(len(full), 2)
         self.assertEqual(
             unix_builds(text, linux_x64_only=True),
             [{"runner": "ubuntu-24.04", "target": "x86_64-unknown-linux-musl"}],

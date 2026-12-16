@@ -37,9 +37,9 @@ is not evidence that an npm/native package has the right release identity.
 Before a release, run the identity, provider, models-manager and daemon checks,
 and stage the actual npm package. `.github/scripts/test_spine_release_behavior.py`
 executes the staging command and checks the emitted root metadata, keywords,
-plain description and six platform aliases. Its fixtures remain under
+plain description and four Linux/Windows platform aliases. Its fixtures remain under
 `temp/null/npm-metadata/`; it does not publish, install or delete them. Linux
-staging and syntax checks are not a substitute for six-platform native artifacts
+staging and syntax checks are not a substitute for all four native Linux/Windows artifacts
 or Windows V8 CI.
 
 A remote `requires a newer version of Codex` response can indicate a stale
@@ -47,13 +47,7 @@ server-visible compatibility field. A subscription-model HTTP 400 still requires
 an account-level smoke test; offline metadata and local wire tests cannot prove
 account availability. Do not copy credentials into fixtures or logs.
 
-The npm release jobs use `.github/scripts/spine_npm_wait.sh` to wait for registry
-visibility, because a successful `npm publish` may still be processing. Before
-publishing the root package, `platforms VERSION` waits until all six platform
-versions appear in `versions`. After root publication, `release VERSION TAG`
-waits for those six versions, the root version and the selected dist-tag to match.
-Each poll reads `versions` and `dist-tags` together from the public npm registry;
-missing items and query failures are logged and retried every 20 seconds. The
-publish and verification jobs each have a 30-minute timeout, with no separate
-retry limit in the script. Run `.github/scripts/test_spine_npm_wait.py` for local
-registry-delay and publication-order checks without publishing packages.
+The product workflow publishes the four platform packages (Linux and Windows,
+each in x64 and ARM64) before the root package. The verification job waits for the
+root dist-tag, checks the four platform versions, then installs the root package
+and runs `spine-codex --version` and `spine-codex --help`.

@@ -76,9 +76,7 @@ jobs:
           ' <<'JSON' >> "$GITHUB_OUTPUT"
           [
             {"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-musl"},
-            {"runner":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-musl"},
-            {"runner":"macos-15-intel","target":"x86_64-apple-darwin"},
-            {"runner":"macos-15","target":"aarch64-apple-darwin"}
+            {"runner":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-musl"}
           ]
           JSON
 
@@ -91,7 +89,7 @@ jobs:
     name: Build ${{ matrix.target }}
     needs: metadata
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.target == 'x86_64-apple-darwin' && 360 || 240 }}
+    timeout-minutes: 240
     permissions:
       contents: read
     defaults:
@@ -119,7 +117,6 @@ jobs:
           case "${{ matrix.target }}" in
             x86_64-*) test "$(uname -m)" = "x86_64" ;;
             aarch64-unknown-linux-musl) test "$(uname -m)" = "aarch64" ;;
-            aarch64-apple-darwin) test "$(uname -m)" = "arm64" ;;
           esac
 
       - name: Install Linux build dependencies
@@ -261,9 +258,6 @@ jobs:
             "$release_dir/codex-code-mode-host"
           )
           case "$target" in
-            *apple-darwin)
-              strip -S -x "${binaries[@]}"
-              ;;
             *linux*)
               strip --strip-debug --strip-unneeded "${binaries[@]}"
               ;;
@@ -482,8 +476,6 @@ jobs:
           const platforms = [
             "linux-x64",
             "linux-arm64",
-            "darwin-x64",
-            "darwin-arm64",
             "win32-x64",
             "win32-arm64",
           ];
@@ -500,8 +492,6 @@ jobs:
           platform_contracts=(
             "linux-x64 linux x64 x86_64-unknown-linux-musl"
             "linux-arm64 linux arm64 aarch64-unknown-linux-musl"
-            "darwin-x64 darwin x64 x86_64-apple-darwin"
-            "darwin-arm64 darwin arm64 aarch64-apple-darwin"
             "win32-x64 win32 x64 x86_64-pc-windows-msvc"
             "win32-arm64 win32 arm64 aarch64-pc-windows-msvc"
           )
@@ -571,10 +561,6 @@ jobs:
             platform: linux-x64
           - runner: ubuntu-24.04-arm
             platform: linux-arm64
-          - runner: macos-15-intel
-            platform: darwin-x64
-          - runner: macos-15
-            platform: darwin-arm64
           - runner: windows-2025
             platform: win32-x64
           - runner: windows-11-arm
@@ -749,8 +735,6 @@ jobs:
           tarballs=(
             "dist/npm/codex-npm-linux-x64-${VERSION}.tgz"
             "dist/npm/codex-npm-linux-arm64-${VERSION}.tgz"
-            "dist/npm/codex-npm-darwin-x64-${VERSION}.tgz"
-            "dist/npm/codex-npm-darwin-arm64-${VERSION}.tgz"
             "dist/npm/codex-npm-win32-x64-${VERSION}.tgz"
             "dist/npm/codex-npm-win32-arm64-${VERSION}.tgz"
             "dist/npm/codex-npm-${VERSION}.tgz"
@@ -818,7 +802,7 @@ jobs:
             fi
             sleep 10
           done
-          for platform in linux-x64 linux-arm64 darwin-x64 darwin-arm64 win32-x64 win32-arm64; do
+          for platform in linux-x64 linux-arm64 win32-x64 win32-arm64; do
             test "$(npm view "@spinejit/spine-codex@${VERSION}-${platform}" version)" = "${VERSION}-${platform}"
           done
           prefix="${RUNNER_TEMP}/spine-codex-registry-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"

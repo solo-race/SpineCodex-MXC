@@ -42,7 +42,15 @@ class SpineReleaseBehaviorTest(unittest.TestCase):
         self.assertTrue(description.strip())
         self.assertNotRegex(description, r"<[^>]*>")
         self.assertNotIn("\n", description)
-        self.assertEqual(len(package["optionalDependencies"]), 6)
+        self.assertEqual(
+            set(package["optionalDependencies"]),
+            {
+                "@spinejit/spine-codex-linux-x64",
+                "@spinejit/spine-codex-linux-arm64",
+                "@spinejit/spine-codex-win32-x64",
+                "@spinejit/spine-codex-win32-arm64",
+            },
+        )
         self.assertTrue(
             all(
                 value.startswith("npm:@spinejit/spine-codex@0.4.0-")
