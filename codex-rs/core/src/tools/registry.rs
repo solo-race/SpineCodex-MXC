@@ -1356,25 +1356,34 @@ fn function_post_tool_use_payload(
 }
 
 fn function_hook_tool_name(invocation: &ToolInvocation) -> HookToolName {
+    // The fork-owned review is a native spawn, so run the effective spawn hooks.
+    let name = &invocation.tool_name;
+    let spawn_name;
+    let name = if name.name == crate::spine::independent_review::NAME {
+        spawn_name = ToolName::new(name.namespace.clone(), "spawn_agent");
+        &spawn_name
+    } else {
+        name
+    };
     // Preserve hook names across request tool namespace moves.
-    if let Some(namespace) = request_tool_namespace(&invocation.tool_name.name)
-        && invocation.tool_name.namespace.as_deref() == Some(namespace)
+    if let Some(namespace) = request_tool_namespace(&name.name)
+        && name.namespace.as_deref() == Some(namespace)
     {
-        return HookToolName::new(invocation.tool_name.name.as_str());
+        return HookToolName::new(name.name.as_str());
     }
-    if invocation.tool_name.name == "spawn_agent"
-        && (invocation.tool_name.is_default_namespace()
-            || invocation.tool_name.namespace.as_deref() == Some(MULTI_AGENT_V1_NAMESPACE))
+    if name.name == "spawn_agent"
+        && (name.is_default_namespace()
+            || name.namespace.as_deref() == Some(MULTI_AGENT_V1_NAMESPACE))
     {
         return HookToolName::spawn_agent();
     }
 
     // Goal hooks predate the goals namespace. Keep their matchers and payload names stable.
-    if is_goal_tool(&invocation.tool_name) {
-        return HookToolName::new(invocation.tool_name.name.as_str());
+    if is_goal_tool(name) {
+        return HookToolName::new(name.name.as_str());
     }
 
-    HookToolName::new(flat_tool_name(&invocation.tool_name).into_owned())
+    HookToolName::new(flat_tool_name(name).into_owned())
 }
 
 fn function_hook_tool_input(arguments: &str) -> Value {

@@ -84,6 +84,7 @@ use codex_mcp::CODEX_APPS_MCP_SERVER_NAME;
 use codex_prompts::ResolvedModelMessages;
 use codex_protocol::DEFAULT_FUNCTION_NAMESPACE;
 use codex_protocol::account::PlanType;
+use codex_protocol::config_types::ModeKind;
 use codex_protocol::config_types::WebSearchMode;
 use codex_protocol::dynamic_tools::DynamicToolNamespaceTool;
 use codex_protocol::dynamic_tools::DynamicToolSpec;
@@ -1893,6 +1894,26 @@ fn add_collaboration_tools(context: &CoreToolPlanContext<'_>, registry: &mut Too
                     model_messages.multi_agent_tool_parameters_override("spawn_agent"),
                 );
                 registry.register_trusted_with_native_review(spawn, exposure, native_review);
+                if turn_context.multi_agent_version == MultiAgentVersion::V2
+                    && turn_context.collaboration_mode().mode != ModeKind::Plan
+                    && context.tool_policy.allows(&ToolName::new(
+                        tool_namespace.map(str::to_owned),
+                        "spawn_agent",
+                    ))
+                {
+                    registry.register_trusted_with_native_review(
+                        multi_agent_v2_handler(
+                            crate::spine::independent_review::IndependentReviewHandler::new(
+                                hide_spawn_agent_metadata,
+                            ),
+                            tool_namespace,
+                            None,
+                            None,
+                        ),
+                        exposure,
+                        native_review,
+                    );
+                }
             }
             if !disable_direct_message {
                 registry.register_trusted_with_native_review(

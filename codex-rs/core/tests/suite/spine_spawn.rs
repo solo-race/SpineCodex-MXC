@@ -3118,3 +3118,101 @@ async fn spawn_capacity_rejection_and_interrupt_teardown_allow_immediate_reuse()
     }
     Ok(())
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn independent_review_does_not_inherit_the_parent_transcript() -> Result<()> {
+    const PARENT_ONLY: &str = "parent-only-canary-5d483a";
+    const BRIEF: &str = "Read-only review of base to head; report findings in src.";
+    const CALL_ID: &str = "independent-review-call";
+
+    let server = start_mock_server().await;
+    let test = multi_agent_v2_spine_builder()
+        .build_with_auto_env(&server)
+        .await?;
+    let root_id = test.session_configured.thread_id.to_string();
+    let root_match = root_id.clone();
+    let parent = mount_sse_once_match(
+        &server,
+        move |request: &wiremock::Request| {
+            request
+                .headers
+                .get("thread-id")
+                .is_some_and(|id| id == root_match.as_str())
+                && !has_function_call_output(request, CALL_ID)
+        },
+        sse(vec![
+            ev_response_created("dispatch-review"),
+            ev_function_call_with_namespace(
+                CALL_ID,
+                "collaboration",
+                "independent_review",
+                &json!({"task_name": "reviewer", "message": BRIEF}).to_string(),
+            ),
+            ev_completed("dispatch-review"),
+        ]),
+    )
+    .await;
+    let root_match = root_id.clone();
+    let followup = mount_sse_once_match(
+        &server,
+        move |request: &wiremock::Request| {
+            request
+                .headers
+                .get("thread-id")
+                .is_some_and(|id| id == root_match.as_str())
+                && has_function_call_output(request, CALL_ID)
+        },
+        sse(vec![
+            ev_assistant_message("review-dispatched", "Reviewer dispatched."),
+            ev_completed("review-dispatched"),
+        ]),
+    )
+    .await;
+    let child_match = root_id.clone();
+    let child = mount_response_once_match(
+        &server,
+        move |request: &wiremock::Request| {
+            request
+                .headers
+                .get("thread-id")
+                .is_some_and(|id| id != child_match.as_str())
+        },
+        sse_response(sse(vec![
+            ev_assistant_message("review-finished", "No findings."),
+            ev_completed("review-finished"),
+        ]))
+        .set_delay(Duration::from_secs(2)),
+    )
+    .await;
+
+    test.submit_turn(PARENT_ONLY).await?;
+    wait_for_request(&parent, "parent transcript", |request| {
+        request.header("thread-id").is_some_and(|id| id == root_id)
+            && request.body_contains_text(PARENT_ONLY)
+    })
+    .await?;
+    wait_for_request(&followup, "review spawn result", |request| {
+        request.header("thread-id").is_some_and(|id| id == root_id)
+            && request.function_call_output_text(CALL_ID).is_some()
+    })
+    .await?;
+    let parent_output = followup
+        .requests()
+        .iter()
+        .find_map(|request| request.function_call_output_text(CALL_ID))
+        .context("missing review spawn output")?;
+    let output: Value = serde_json::from_str(&parent_output)?;
+    assert_eq!(output["task_name"], "/root/reviewer");
+    wait_for_request(&child, "reviewer's first request", |request| {
+        request.header("thread-id").is_some_and(|id| id != root_id)
+    })
+    .await?;
+    let child_input = child
+        .requests()
+        .into_iter()
+        .find(|request| request.header("thread-id").is_some_and(|id| id != root_id))
+        .context("missing reviewer request")?;
+    assert!(child_input.body_contains_text(BRIEF));
+    assert!(!child_input.body_contains_text(PARENT_ONLY));
+    Ok(())
+}

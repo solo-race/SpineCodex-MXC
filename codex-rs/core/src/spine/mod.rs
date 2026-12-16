@@ -33,6 +33,7 @@ pub(crate) mod coordinator;
 #[cfg(test)]
 #[path = "coordinator_tests.rs"]
 mod coordinator_tests;
+pub(crate) mod independent_review;
 pub(crate) mod memory_projection;
 #[cfg(test)]
 mod metadata_tests;
